@@ -1,0 +1,10 @@
+# Metadata
+**Category:** - Coding
+**Topic:** - Competitive Programming
+**Subtopic:** - ["Graph Algorithms", "Greedy Algorithms", "Sorting Algorithms", "Basic Data Structures", "Algorithm Complexity and Big O Notation"]
+**Difficulty:** - Hard
+**Languages:** - Python
+**Number of Approaches:** - 5, ($O(n^{n-2} \cdot n)$ -> $O(n^3)$ -> $O(n^2 \log n)$ -> $O(n^2)$ -> $O(n \log n)$)
+**Number of Chains:** - 7
+**Model-Breaking:** - True
+**GitHub:** - https://github.com/MSFT-Codeforces/twin_inspectors_cable_plan

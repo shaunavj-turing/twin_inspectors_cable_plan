@@ -1,0 +1,416 @@
+**1. Problem Understanding**
+
+We have $n$ towers on a line at strictly increasing coordinates
+$p_1 < p_2 < \dots < p_n$. Each tower has a color
+$c_i \in \{\text{"R"}, \text{"G"}, \text{"B"}\}$.
+
+We must choose undirected cables (edges) between towers so that:
+
+- The chosen edges form a **tree** (connected and exactly $n-1$ edges).
+- The cost of an edge between positions $x$ and $y$ is $|x-y|$.
+- If all `"R"` towers (and all incident edges) are removed, the remaining
+  `"G"` + `"B"` graph must be connected.
+- If all `"B"` towers (and all incident edges) are removed, the remaining
+  `"G"` + `"R"` graph must be connected.
+
+If after removing a color there are $0$ or $1$ remaining towers, it is
+considered connected.
+
+We need the minimum possible total cable cost.
+
+---
+
+**2. Optimal Approach**
+
+The constraints imply we must exploit the 1D geometry and the tree’s unique-path
+property. The optimal construction differs depending on whether green towers
+exist.
+
+### Case A: At least one `"G"` tower exists
+
+1. **Connect green towers with minimum cost.**  
+   On a line, connecting consecutive green towers yields the minimum possible
+   total to make all greens connected without cycles. The cost is:
+   - $0$ if $|G| \le 1$
+   - otherwise $\max(G) - \min(G)$
+
+2. **Attach red towers to the green component optimally (and independently of
+   blues).**  
+   Contract the whole green component into a super-node $S$. Build a sparse
+   graph on vertices $R \cup \{S\}$ using only:
+   - edges between consecutive red towers (in sorted order),
+   - an edge from each red tower to $S$ with weight equal to its distance to the
+     nearest green tower.
+
+   The minimum required additional cost is the MST cost of this sparse graph.
+   Do the same independently for blue towers.
+
+3. **Compute nearest-green distances in linear time.**  
+   Since positions are sorted, for each red/blue position we can find the
+   closest green using a two-pointer sweep over the green list.
+
+Total:
+$$
+\text{answer} = \text{span}(G) + \text{MST}(R \cup \{S\}) + \text{MST}(B \cup \{S\}).
+$$
+
+### Case B: No `"G"` tower exists
+
+- After removing `"B"`, all reds must remain connected using only red-red edges,
+  so reds must be internally connected with minimum cost $\text{span}(R)$.
+- Similarly blues must be internally connected with minimum cost $\text{span}(B)$.
+- To connect the red and blue components into one tree, we add exactly one
+  cross-color edge. On a line, the minimum red-blue distance is achieved by some
+  adjacent pair of towers with different colors in the global order.
+
+Total:
+$$
+\text{answer} = \text{span}(R) + \text{span}(B) +
+\min_{\substack{2 \le i \le n \\ c_i \ne c_{i-1}}} (p_i - p_{i-1}).
+$$
+
+---
+
+**3. Code**
+```python
+"""
+Minimum-cost tree on colored points with two deletion-connectivity constraints.
+
+The solution splits into two cases depending on whether green towers exist.
+It uses 1D ordering to keep only linear many candidate edges and computes MST
+costs with Kruskal + DSU.
+"""
+
+from __future__ import annotations
+
+import sys
+
+
+class FastScanner:
+    """Fast byte-based scanner for integers and single non-space characters."""
+
+    def __init__(self, data: bytes) -> None:
+        """
+        Initialize the scanner.
+
+        Args:
+            data: Entire input as bytes.
+
+        Returns:
+            None
+        """
+        self.data = data
+        self.data_length = len(data)
+        self.index = 0
+
+    def read_int(self) -> int:
+        """
+        Read the next integer from the input.
+
+        Args:
+            None
+
+        Returns:
+            The parsed integer.
+        """
+        while self.index < self.data_length and self.data[self.index] <= 32:
+            self.index += 1
+
+        sign = 1
+        if self.index < self.data_length and self.data[self.index] == 45:
+            sign = -1
+            self.index += 1
+
+        value = 0
+        while self.index < self.data_length:
+            current_byte = self.data[self.index]
+            if current_byte < 48 or current_byte > 57:
+                break
+            value = value * 10 + (current_byte - 48)
+            self.index += 1
+
+        return sign * value
+
+    def read_char(self) -> str:
+        """
+        Read the next non-space character from the input.
+
+        Args:
+            None
+
+        Returns:
+            A single character as a string.
+        """
+        while self.index < self.data_length and self.data[self.index] <= 32:
+            self.index += 1
+        character = chr(self.data[self.index])
+        self.index += 1
+        return character
+
+
+class DisjointSetUnion:
+    """Disjoint Set Union with path compression and union by size."""
+
+    def __init__(self, size: int) -> None:
+        """
+        Initialize DSU with 'size' elements.
+
+        Args:
+            size: Number of elements.
+
+        Returns:
+            None
+        """
+        self.parent = list(range(size))
+        self.component_size = [1] * size
+
+    def find(self, node: int) -> int:
+        """
+        Find the representative (root) of the set containing 'node'.
+
+        Args:
+            node: Element index.
+
+        Returns:
+            The root representative.
+        """
+        while self.parent[node] != node:
+            self.parent[node] = self.parent[self.parent[node]]
+            node = self.parent[node]
+        return node
+
+    def union(self, first: int, second: int) -> bool:
+        """
+        Union the sets of 'first' and 'second' if they are different.
+
+        Args:
+            first: First element index.
+            second: Second element index.
+
+        Returns:
+            True if a merge happened, False otherwise.
+        """
+        first_root = self.find(first)
+        second_root = self.find(second)
+        if first_root == second_root:
+            return False
+
+        if self.component_size[first_root] < self.component_size[second_root]:
+            first_root, second_root = second_root, first_root
+
+        self.parent[second_root] = first_root
+        self.component_size[first_root] += self.component_size[second_root]
+        return True
+
+
+def span_cost(sorted_positions: list[int]) -> int:
+    """
+    Return span cost for sorted positions: last - first, or 0 if size <= 1.
+
+    Args:
+        sorted_positions: Increasing list of coordinates.
+
+    Returns:
+        Span value as an integer cost.
+    """
+    if len(sorted_positions) <= 1:
+        return 0
+    return sorted_positions[-1] - sorted_positions[0]
+
+
+def nearest_distances_to_greens(
+    points: list[int],
+    greens: list[int],
+) -> list[int]:
+    """
+    For each point position, compute distance to the nearest green position.
+
+    Both 'points' and 'greens' must be sorted in increasing order.
+    'greens' must be non-empty.
+
+    Args:
+        points: Sorted positions (e.g., reds or blues).
+        greens: Sorted green positions.
+
+    Returns:
+        List of nearest distances for each point.
+    """
+    distances = [0] * len(points)
+    green_index = 0
+    green_count = len(greens)
+
+    for point_index, point_position in enumerate(points):
+        while (
+            green_index + 1 < green_count
+            and greens[green_index + 1] <= point_position
+        ):
+            green_index += 1
+
+        best_distance = abs(point_position - greens[green_index])
+        if green_index + 1 < green_count:
+            best_distance = min(
+                best_distance,
+                abs(greens[green_index + 1] - point_position),
+            )
+        distances[point_index] = best_distance
+
+    return distances
+
+
+def mst_attach_to_green(points: list[int], greens: list[int]) -> int:
+    """
+    Compute MST cost for connecting 'points' to the contracted green component.
+
+    Model: Contract all greens into super-node S.
+    Nodes: points[0..k-1] plus S at index k.
+    Edges:
+      - consecutive point-point edges with weight difference in positions,
+      - point-S edges with weight distance to nearest green.
+
+    Args:
+        points: Sorted positions of one color (reds or blues).
+        greens: Sorted positions of green towers (non-empty).
+
+    Returns:
+        Minimum attachment cost as an integer.
+    """
+    point_count = len(points)
+    if point_count == 0:
+        return 0
+
+    distances = nearest_distances_to_greens(points, greens)
+    super_node_index = point_count
+
+    edges: list[tuple[int, int, int]] = []
+
+    for point_index in range(point_count - 1):
+        weight = points[point_index + 1] - points[point_index]
+        edges.append((weight, point_index, point_index + 1))
+
+    for point_index in range(point_count):
+        edges.append((distances[point_index], point_index, super_node_index))
+
+    edges.sort()
+    union_find = DisjointSetUnion(point_count + 1)
+
+    total_cost = 0
+    used_edges = 0
+    required_edges = point_count
+
+    for weight, first_node, second_node in edges:
+        if union_find.union(first_node, second_node):
+            total_cost += weight
+            used_edges += 1
+            if used_edges == required_edges:
+                break
+
+    return total_cost
+
+
+def main() -> None:
+    """
+    Read input, compute the minimum valid total cable cost, and print it.
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
+    input_data = sys.stdin.buffer.read()
+    scanner = FastScanner(input_data)
+
+    tower_count = scanner.read_int()
+    positions: list[int] = [0] * tower_count
+    colors: list[str] = [""] * tower_count
+
+    red_positions: list[int] = []
+    green_positions: list[int] = []
+    blue_positions: list[int] = []
+
+    for tower_index in range(tower_count):
+        position_value = scanner.read_int()
+        color_value = scanner.read_char()
+
+        positions[tower_index] = position_value
+        colors[tower_index] = color_value
+
+        if color_value == "R":
+            red_positions.append(position_value)
+        elif color_value == "G":
+            green_positions.append(position_value)
+        else:
+            blue_positions.append(position_value)
+
+    total_answer = 0
+
+    if not green_positions:
+        total_answer += span_cost(red_positions)
+        total_answer += span_cost(blue_positions)
+
+        if red_positions and blue_positions:
+            best_cross_distance = 10**30
+            for tower_index in range(1, tower_count):
+                if colors[tower_index] != colors[tower_index - 1]:
+                    gap = positions[tower_index] - positions[tower_index - 1]
+                    if gap < best_cross_distance:
+                        best_cross_distance = gap
+            total_answer += best_cross_distance
+
+        sys.stdout.write(str(total_answer) + "\n")
+        return
+
+    total_answer += span_cost(green_positions)
+    total_answer += mst_attach_to_green(red_positions, green_positions)
+    total_answer += mst_attach_to_green(blue_positions, green_positions)
+
+    sys.stdout.write(str(total_answer) + "\n")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**4. Code Explanation**
+
+- The input is already sorted by position, so the lists `red_positions`,
+  `green_positions`, and `blue_positions` are automatically sorted as they are
+  collected.
+
+- If there are no greens:
+  - The minimum cost to connect all reds is `span_cost(red_positions)`.
+  - The minimum cost to connect all blues is `span_cost(blue_positions)`.
+  - If both colors exist, we must add one red-blue edge; the minimum possible
+    distance appears among adjacent towers with different colors, so we scan the
+    input once to find that minimum gap.
+
+- If there is at least one green:
+  - We add the cost to connect all greens: `span_cost(green_positions)`.
+  - For reds (and separately for blues), we compute an MST in a sparse graph:
+    consecutive same-color edges plus a link to the contracted green component.
+  - Nearest-green distances are computed in linear time by
+    `nearest_distances_to_greens` using a monotonic pointer over greens.
+
+Example (conceptual):
+If greens are at $[3, 8]$ and a red is at $6$, the red-to-green link weight is
+$\min(|6-3|, |8-6|) = 2$.
+
+**5. Time and Space Complexity**
+
+Let $n$ be the number of towers.
+
+- Building color lists and (if needed) scanning adjacent pairs: $O(n)$.
+- Nearest-green computation for reds and blues together: $O(n)$.
+- Total number of MST edges constructed: $O(n)$.
+- Sorting MST edges (Kruskal): $O(n \log n)$.
+- Union-Find operations: $O(n \alpha(n)) \approx O(n)$.
+
+**Time complexity:** $O(n \log n)$  
+**Space complexity:** $O(n)$
+
+**6. Conclusion**
+
+The solution uses a case split on the existence of green towers, exploits the
+1D ordering to restrict MST candidates to linear many edges, computes nearest
+green distances in linear time, and applies Kruskal’s algorithm to obtain the
+minimum valid total cable cost within $O(n \log n)$ time and $O(n)$ space.

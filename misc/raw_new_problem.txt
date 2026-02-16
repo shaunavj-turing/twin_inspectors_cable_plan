@@ -1,0 +1,338 @@
+## Problem: Colorblind Tree Network
+
+Roy and Biv have \(n\) points on an infinite number line. Point \(i\) is at position \(p_i\) and has color \(c_i \in \{\texttt{R},\texttt{G},\texttt{B}\}\). The positions are strictly increasing:
+\[
+p_1 < p_2 < \dots < p_n.
+\]
+
+They want to connect all points using **cables** (undirected edges). A cable may connect **any** two points. The cost of a cable between positions \(x\) and \(y\) is \(|x-y|\).
+
+They must choose cables such that:
+
+1. The chosen cables form a **tree** on all \(n\) points (connected, exactly \(n-1\) cables).
+2. Roy cannot see **red** points, and Biv cannot see **blue** points. Therefore:
+   - If all **red** points (and all incident cables) are removed, the remaining **green+blue** points must be connected.
+   - If all **blue** points (and all incident cables) are removed, the remaining **green+red** points must be connected.
+
+If after removing a color there are \(0\) or \(1\) remaining points, it is considered connected.
+
+Compute the minimum possible total cost.
+
+---
+
+### Input Format
+- First line: integer \(n\) \((1 \le n \le 300000)\)
+- Next \(n\) lines: two tokens \(p_i\) and \(c_i\)
+  - \(1 \le p_i \le 10^9\)
+  - \(c_i \in \{\texttt{R},\texttt{G},\texttt{B}\}\)
+  - the positions are given in strictly increasing order
+
+### Output Format
+- Print one integer: the minimum total cost.
+
+---
+
+## Editorial
+
+Let the final chosen graph be a **tree** \(T\). In a tree, the path between any two vertices is **unique**.
+
+We split into two cases depending on whether there exists a green point.
+
+---
+
+## Case 1: There is at least one green point
+
+### Lemma 1: No edge can connect a red point to a blue point
+Let \(g\) be any green point (it exists in this case). Consider any red point \(r\). In \(T\), the unique path from \(r\) to \(g\) must remain after removing all blue points; hence this path cannot contain any blue vertex. So the path \(r \to g\) uses only red/green vertices.
+
+Similarly, for any blue point \(b\), the unique path \(b \to g\) uses only blue/green vertices (it must survive after removing reds).
+
+Now suppose there were an edge \((r,b)\) between a red and a blue. Removing that edge splits the tree into two components; \(g\) lies in exactly one of them.
+- If \(g\) lies with \(r\), then \(b\)'s only route to \(g\) uses \((r,b)\) and passes through \(r\) (a red), contradicting that \(b \to g\) cannot contain red.
+- If \(g\) lies with \(b\), symmetric contradiction.
+
+So red–blue edges are impossible.
+
+---
+
+### Lemma 2: The unique path between any two green points uses only green points
+Take two greens \(g_1, g_2\). If their unique path used a red vertex, then after removing reds, \(g_1\) and \(g_2\) would disconnect (violates green+blue connectivity). If it used a blue vertex, after removing blues they disconnect (violates green+red connectivity). Therefore the path uses only greens.
+
+So the subgraph induced by green points inside \(T\) is connected and acyclic, i.e. it is a tree on the green points.
+
+---
+
+### Minimum cost to connect all greens
+On a line, the MST of a set of points is obtained by connecting consecutive points in sorted order. Thus, the minimum cost green-only tree equals:
+\[
+\text{cost}_G = \max(G) - \min(G)
+\]
+(\(0\) if there is only one green).
+
+---
+
+## Attaching reds (and similarly blues)
+
+Because of Lemma 1, reds and blues interact only through the green component. We can solve them independently and add costs.
+
+### Model: Contract all greens into one supernode \(S\)
+Contract the green tree into a single node \(S\). Any red point \(x\) may connect to some green \(g\) at cost \(|x-g|\). In the contracted model this becomes an edge \((x,S)\) of weight:
+\[
+d(x)=\min_{g\in G}|x-g|
+\]
+
+Between red points \(x<y\), an edge has weight \(y-x\). In this model, any feasible overall tree induces a connected acyclic structure on \(R \cup \{S\}\), i.e. a spanning tree of this complete weighted graph. Therefore, the minimum possible red attachment cost is exactly the MST weight of this contracted graph.
+
+The remaining issue is avoiding the complete graph on red points; we will show we only need edges between **consecutive** reds.
+
+---
+
+### Lemma 3: There exists an MST on \(R \cup \{S\}\) that uses only consecutive red–red edges
+Let red positions be \(r_1<r_2<\dots<r_k\). Consider an MST \(T_R\) of the complete graph on \(R \cup \{S\}\).
+If \(T_R\) contains a red–red edge \(e=(r_i,r_j)\) with \(j \ge i+2\), remove \(e\). This splits \(T_R\) into two components \(A\) and \(B\), with \(r_i\in A\) and \(r_j\in B\).
+
+Since red indices are ordered, while scanning indices from \(i\) to \(j\) there must exist some \(t\in[i, j-1]\) such that:
+\[
+r_t \in A,\quad r_{t+1}\in B.
+\]
+Then the consecutive edge \(f=(r_t,r_{t+1})\) crosses the same cut \((A,B)\).
+
+In an MST, for the cut created by removing an MST edge \(e\), the edge \(e\) must have minimum weight among all edges crossing that cut (otherwise we could replace it by a lighter crossing edge and reduce total cost). Hence:
+\[
+w(e) \le w(f).
+\]
+But on a line:
+\[
+w(f)=r_{t+1}-r_t \le r_j-r_i = w(e).
+\]
+So \(w(e)=w(f)\), and we can replace \(e\) by \(f\) without increasing total cost. Repeating eliminates all non-consecutive red–red edges.
+
+Therefore, to compute the red attachment MST, it suffices to build a sparse graph with:
+- edges \((r_i, r_{i+1})\) of weight \(r_{i+1}-r_i\),
+- edges \((r_i, S)\) of weight \(d(r_i)\),
+
+and run Kruskal. Do the same for blue points.
+
+---
+
+### Building the final tree and why it is a tree
+We construct:
+1. the minimum green tree (consecutive greens),
+2. the red MST on \(R\cup\{S\}\), replacing each chosen \((r,S)\) by an edge from \(r\) to a closest green (achieving weight \(d(r)\)),
+3. the analogous blue structure.
+
+This graph is connected (greens are connected, and every red/blue connects to the green component), and it has exactly:
+\[
+(|G|-1) + |R| + |B| = n-1
+\]
+edges (each MST on \(\{S\}\cup\)color has exactly \(|\text{color}|\) edges). A connected graph on \(n\) vertices with \(n-1\) edges is a tree, so the construction is valid.
+
+Connectivity after removing reds (or blues) holds because the blue+green subgraph uses only blue/green vertices and edges (Lemma 1), and similarly for red+green.
+
+So for \(G\neq\emptyset\):
+\[
+\text{answer} = (\max G-\min G) + \text{MST}(R\cup\{S\}) + \text{MST}(B\cup\{S\}).
+\]
+
+---
+
+## Case 2: There are no green points
+
+Then only colors are red and blue.
+
+After removing all blues, all reds must remain connected. Since paths in a tree are unique, the path between any two red points cannot use a blue vertex; therefore reds must form a connected red-only subtree (using only red–red edges). Similarly blues form a connected blue-only subtree.
+
+To make the whole graph a tree, these two subtrees must be connected by exactly one red–blue edge.
+
+On a line:
+- minimum red-only tree cost is \(\max R-\min R\) (0 if \(|R|\le 1\)),
+- minimum blue-only tree cost is \(\max B-\min B\) (0 if \(|B|\le 1\)),
+- minimum red–blue edge cost is the minimum distance between the two sets, which equals the minimum gap between adjacent points of different colors in the globally sorted list.
+
+---
+
+## Complexity
+- Nearest distance from each red/blue to greens: \(O(n)\)
+- Two Kruskal runs over \(O(|R|)\) and \(O(|B|)\) edges: total \(O(n\log n)\)
+- Memory: \(O(n)\)
+
+---
+
+## Reference Implementation (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+struct FastScanner {
+    static constexpr size_t BUFSIZE = 1 << 20;
+    int idx = 0, size = 0;
+    char buf[BUFSIZE];
+
+    inline char readChar() {
+        if (idx >= size) {
+            size = (int)fread(buf, 1, BUFSIZE, stdin);
+            idx = 0;
+            if (size == 0) return 0;
+        }
+        return buf[idx++];
+    }
+
+    long long readLongLong() {
+        char c;
+        do c = readChar(); while (c && c <= ' ');
+        long long sgn = 1;
+        if (c == '-') { sgn = -1; c = readChar(); }
+        long long x = 0;
+        while (c >= '0' && c <= '9') {
+            x = x * 10 + (c - '0');
+            c = readChar();
+        }
+        return x * sgn;
+    }
+
+    char readColor() {
+        char c;
+        do c = readChar(); while (c && c <= ' ');
+        return c;
+    }
+};
+
+struct DSU {
+    vector<int> p, sz;
+    DSU(int n=0){ init(n); }
+    void init(int n){
+        p.resize(n);
+        sz.assign(n, 1);
+        iota(p.begin(), p.end(), 0);
+    }
+    int find(int a){
+        while (p[a] != a) {
+            p[a] = p[p[a]];
+            a = p[a];
+        }
+        return a;
+    }
+    bool unite(int a, int b){
+        a = find(a); b = find(b);
+        if (a == b) return false;
+        if (sz[a] < sz[b]) swap(a,b);
+        p[b] = a;
+        sz[a] += sz[b];
+        return true;
+    }
+};
+
+static inline long long spanCost(const vector<long long>& v) {
+    if (v.size() <= 1) return 0;
+    return v.back() - v.front();
+}
+
+// pts and greens must be sorted increasingly
+static vector<long long> nearestToGreens(const vector<long long>& pts,
+                                        const vector<long long>& greens) {
+    vector<long long> d(pts.size(), 0);
+    int m = (int)greens.size();
+    int j = 0;
+    for (int i = 0; i < (int)pts.size(); i++) {
+        long long x = pts[i];
+        while (j + 1 < m && greens[j + 1] <= x) j++;
+        long long best = llabs(x - greens[j]);
+        if (j + 1 < m) best = min(best, llabs(greens[j + 1] - x));
+        d[i] = best;
+    }
+    return d;
+}
+
+struct Edge {
+    long long w;
+    int u, v;
+    bool operator<(Edge const& other) const { return w < other.w; }
+};
+
+static long long mstAttachToGreenComponent(const vector<long long>& pts,
+                                          const vector<long long>& greens) {
+    int k = (int)pts.size();
+    if (k == 0) return 0;
+
+    vector<long long> d = nearestToGreens(pts, greens);
+    int S = k; // supernode index
+
+    vector<Edge> edges;
+    edges.reserve((k - 1) + k);
+
+    for (int i = 0; i + 1 < k; i++) {
+        edges.push_back({pts[i + 1] - pts[i], i, i + 1});
+    }
+    for (int i = 0; i < k; i++) {
+        edges.push_back({d[i], i, S});
+    }
+
+    sort(edges.begin(), edges.end());
+    DSU dsu(k + 1);
+
+    long long cost = 0;
+    int used = 0;
+    for (auto &e : edges) {
+        if (dsu.unite(e.u, e.v)) {
+            cost += e.w;
+            used++;
+            if (used == k) break; // (k+1) nodes => k edges in MST
+        }
+    }
+    return cost;
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    FastScanner fs;
+    int n = (int)fs.readLongLong();
+
+    vector<long long> pos(n);
+    vector<char> col(n);
+
+    vector<long long> G, R, B;
+    G.reserve(n); R.reserve(n); B.reserve(n);
+
+    for (int i = 0; i < n; i++) {
+        pos[i] = fs.readLongLong();
+        col[i] = fs.readColor();
+        if (col[i] == 'G') G.push_back(pos[i]);
+        else if (col[i] == 'R') R.push_back(pos[i]);
+        else B.push_back(pos[i]);
+    }
+
+    long long ans = 0;
+
+    if (G.empty()) {
+        // Only R and B exist
+        ans += spanCost(R);
+        ans += spanCost(B);
+
+        if (!R.empty() && !B.empty()) {
+            long long best = (1LL << 62);
+            for (int i = 1; i < n; i++) {
+                if (col[i] != col[i - 1]) {
+                    best = min(best, pos[i] - pos[i - 1]);
+                }
+            }
+            ans += best;
+        }
+
+        cout << ans << "\n";
+        return 0;
+    }
+
+    // Green backbone
+    ans += spanCost(G);
+
+    // Attach reds and blues independently to the green component
+    ans += mstAttachToGreenComponent(R, G);
+    ans += mstAttachToGreenComponent(B, G);
+
+    cout << ans << "\n";
+    return 0;
+}
+```

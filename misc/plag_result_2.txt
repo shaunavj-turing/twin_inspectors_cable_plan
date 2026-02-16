@@ -1,0 +1,14 @@
+- **RGBTree** (TopCoder) ([archive.topcoder.com](https://archive.topcoder.com/ProblemStatement/pm/14192?utm_source=openai))  
+  ```
+  https://archive.topcoder.com/ProblemStatement/pm/14192
+  ```
+
+- **1579. Remove Max Number of Edges to Keep Graph Fully Traversable** (LeetCode) ([leetcode.ca](https://leetcode.ca/2020-03-27-1579-Remove-Max-Number-of-Edges-to-Keep-Graph-Fully-Traversable/?utm_source=openai))  
+  ```
+  https://leetcode.com/problems/remove-max-number-of-edges-to-keep-graph-fully-traversable/
+  ```
+
+- **Minimum RBP (Red/Blue/Purple) Spanning Graph** (research problem; very close to “remove one color and stay connected” constraints) ([sciencedirect.com](https://www.sciencedirect.com/science/article/pii/S0925772117300585?utm_source=openai))  
+  ```
+  https://www.sciencedirect.com/science/article/pii/S0925772117300585
+  ```

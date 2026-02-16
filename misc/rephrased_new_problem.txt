@@ -1,0 +1,365 @@
+## Problem: The Twin Inspectors’ Cable Plan
+
+Along a straight desert highway there are \(n\) relay towers. Tower \(i\) stands at coordinate \(p_i\) (meters from an origin) and belongs to one of three factions labeled by a single character:
+
+- `R` (Rust faction)
+- `G` (Grove faction)
+- `B` (Azure faction)
+
+The coordinates are strictly increasing:
+
+\[
+p_1 < p_2 < \dots < p_n.
+\]
+
+You must connect all towers with **undirected cables**. A cable may connect **any two** towers, and its cost equals the distance between them: \(|p_i - p_j|\).
+
+A chief engineer demands that the chosen cables form a **tree** (connected and exactly \(n-1\) cables).  
+Then two inspectors arrive:
+
+- Inspector A’s visor completely blocks **Rust** (`R`) towers.
+- Inspector B’s visor completely blocks **Azure** (`B`) towers.
+
+They insist on the following safety rule:
+
+1. If all `R` towers (and all cables incident to them) are removed, the remaining towers (`G` + `B`) must still be connected.
+2. If all `B` towers (and all cables incident to them) are removed, the remaining towers (`G` + `R`) must still be connected.
+
+(If, after removing a faction, there are 0 or 1 towers left, that is considered connected.)
+
+Compute the minimum possible total cable cost.
+
+---
+
+### Input Format
+- First line: integer \(n\) \((1 \le n \le 300000)\)
+- Next \(n\) lines: position \(p_i\) and character \(c_i\) (`R`, `G`, or `B`)
+  - \(1 \le p_i \le 10^9\)
+  - positions are given in strictly increasing order
+
+### Output Format
+- Print one integer: the minimum total cost.
+
+---
+
+### Sample Tests
+
+#### Sample 1
+Input
+```
+1
+5 G
+```
+Output
+```
+0
+```
+
+#### Sample 2
+Input
+```
+4
+1 R
+3 G
+6 R
+10 B
+```
+Output
+```
+12
+```
+
+#### Sample 3
+Input
+```
+4
+1 R
+4 B
+7 R
+10 B
+```
+Output
+```
+15
+```
+
+---
+
+## Editorial (Complete Solution)
+
+Because the final network must be a **tree**, there is a **unique path** between any two towers. The inspectors’ rules restrict what colors may appear on those unique paths.
+
+We split into two main cases depending on whether any `G` tower exists.
+
+---
+
+## Case 1: There is at least one `G` tower
+
+### Key observation 1: No cable can directly connect an `R` tower to a `B` tower
+Pick any green tower \(g\). Consider any red tower \(r\).  
+After removing all blue towers, all remaining (`G`+`R`) must be connected, so the unique path from \(r\) to \(g\) cannot pass through any blue tower. Thus that path uses only `R`/`G`.
+
+Similarly, for any blue tower \(b\), the path from \(b\) to \(g\) uses only `B`/`G` (it must survive after removing all reds).
+
+If there were an edge directly between a red and a blue, it would force either the red-to-green path to pass through blue or the blue-to-green path to pass through red (due to tree cut properties), contradicting the requirement.
+
+So in any valid tree with at least one `G`, **edges `R`–`B` are impossible**.
+
+---
+
+### Key observation 2: Paths between green towers use only green towers
+Take two green towers \(g_1, g_2\).  
+If their unique path contained a red tower, then removing all reds would disconnect \(g_1\) and \(g_2\) inside (`G`+`B`).  
+If it contained a blue tower, removing all blues would disconnect them inside (`G`+`R`).  
+So the path must be all green.
+
+Therefore, the green towers form a connected acyclic subgraph inside the tree: i.e. **the green towers themselves form a tree**.
+
+---
+
+### Minimum cost to connect all green towers
+On a line, the cheapest tree connecting a set of points is obtained by connecting **consecutive** points in sorted order.  
+So if green positions are \(g_1 < g_2 < \dots < g_m\), the minimal green backbone cost is:
+
+- \(0\) if \(m \le 1\)
+- otherwise \(g_m - g_1\)
+
+---
+
+### Attaching reds (and similarly blues) to the green backbone
+
+Since `R` and `B` cannot connect directly, we can attach reds and blues independently to the green structure.
+
+**Contract** the entire green backbone into one super-node \(S\).  
+For a red tower at position \(x\), the cheapest cable to the green component costs:
+
+\[
+d(x) = \min_{g \in G} |x - g|.
+\]
+
+Now consider a graph whose nodes are all red towers plus \(S\):
+- between consecutive red towers (in sorted order), an edge of weight difference in positions,
+- between each red tower \(r_i\) and \(S\), an edge of weight \(d(r_i)\).
+
+#### Why only consecutive red-red edges are needed
+Even though the complete graph on red towers exists (you may connect any two), there always exists an MST that uses only **consecutive** red-red edges on a line. Any “skipping” edge \((r_i, r_j)\) can be replaced, without increasing cost, by some consecutive edge crossing the same cut (standard cut property + line metric ordering).
+
+So we can compute the minimum red attachment cost as the MST of this sparse graph using Kruskal:
+- \(k-1\) consecutive red-red edges
+- \(k\) red-to-\(S\) edges  
+Total \(O(k)\) edges.
+
+Do the same for the blue towers.
+
+#### Total for Case 1
+\[
+\text{answer} =
+(\max(G)-\min(G))
++ \text{MST}(R \cup \{S\})
++ \text{MST}(B \cup \{S\}).
+\]
+
+---
+
+## Case 2: There are no `G` towers
+
+Only `R` and `B` exist.
+
+After removing all `B`, all `R` towers must remain connected. In a tree, the unique path between two red towers cannot pass through blue towers (they would be removed), so **reds must be connected using only red-red edges**. Similarly, blues must form a blue-only connected subtree.
+
+To make the entire graph a tree:
+- build the minimum red-only tree: cost \(\max(R)-\min(R)\) (or 0 if \(|R|\le1\))
+- build the minimum blue-only tree: cost \(\max(B)-\min(B)\) (or 0 if \(|B|\le1\))
+- connect these two components with exactly one red-blue edge, cheapest possible.
+
+On a line, the cheapest red-blue edge is simply the minimum distance between adjacent towers of different colors in the global order.
+
+---
+
+## Complexity
+- Computing nearest green distance for each red/blue: \(O(n)\)
+- Two Kruskal runs on \(O(n)\) edges total: \(O(n \log n)\)
+- Memory: \(O(n)\)
+
+---
+
+## Reference Implementation (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+struct FastScanner {
+    static constexpr size_t BUFSIZE = 1 << 20;
+    int idx = 0, size = 0;
+    char buf[BUFSIZE];
+
+    inline char readChar() {
+        if (idx >= size) {
+            size = (int)fread(buf, 1, BUFSIZE, stdin);
+            idx = 0;
+            if (size == 0) return 0;
+        }
+        return buf[idx++];
+    }
+
+    long long readLL() {
+        char c;
+        do c = readChar(); while (c && c <= ' ');
+        long long sign = 1;
+        if (c == '-') { sign = -1; c = readChar(); }
+        long long x = 0;
+        while (c >= '0' && c <= '9') {
+            x = x * 10 + (c - '0');
+            c = readChar();
+        }
+        return x * sign;
+    }
+
+    char readColor() {
+        char c;
+        do c = readChar(); while (c && c <= ' ');
+        return c;
+    }
+};
+
+struct DSU {
+    vector<int> p, sz;
+    DSU(int n=0){ init(n); }
+    void init(int n){
+        p.resize(n);
+        sz.assign(n, 1);
+        iota(p.begin(), p.end(), 0);
+    }
+    int find(int a){
+        while (p[a] != a) {
+            p[a] = p[p[a]];
+            a = p[a];
+        }
+        return a;
+    }
+    bool unite(int a, int b){
+        a = find(a); b = find(b);
+        if (a == b) return false;
+        if (sz[a] < sz[b]) swap(a,b);
+        p[b] = a;
+        sz[a] += sz[b];
+        return true;
+    }
+};
+
+static inline long long spanCost(const vector<long long>& v) {
+    if (v.size() <= 1) return 0LL;
+    return v.back() - v.front();
+}
+
+// pts and greens must be sorted increasing
+static vector<long long> nearestToGreens(const vector<long long>& pts,
+                                        const vector<long long>& greens) {
+    vector<long long> d(pts.size(), 0);
+    int m = (int)greens.size();
+    int j = 0;
+    for (int i = 0; i < (int)pts.size(); i++) {
+        long long x = pts[i];
+        while (j + 1 < m && greens[j + 1] <= x) j++;
+        long long best = llabs(x - greens[j]);
+        if (j + 1 < m) best = min(best, llabs(greens[j + 1] - x));
+        d[i] = best;
+    }
+    return d;
+}
+
+struct Edge {
+    long long w;
+    int u, v;
+    bool operator<(Edge const& other) const { return w < other.w; }
+};
+
+// MST on (pts + supernode S) with edges: consecutive pts, and each pt to S with weight nearest-green
+static long long mstAttach(const vector<long long>& pts,
+                          const vector<long long>& greens) {
+    int k = (int)pts.size();
+    if (k == 0) return 0LL;
+
+    vector<long long> d = nearestToGreens(pts, greens);
+    int S = k; // supernode index
+
+    vector<Edge> edges;
+    edges.reserve((k - 1) + k);
+
+    for (int i = 0; i + 1 < k; i++) {
+        edges.push_back({pts[i + 1] - pts[i], i, i + 1});
+    }
+    for (int i = 0; i < k; i++) {
+        edges.push_back({d[i], i, S});
+    }
+
+    sort(edges.begin(), edges.end());
+    DSU dsu(k + 1);
+
+    long long cost = 0;
+    int used = 0;
+    for (auto &e : edges) {
+        if (dsu.unite(e.u, e.v)) {
+            cost += e.w;
+            used++;
+            if (used == k) break; // (k+1) nodes => k edges in MST
+        }
+    }
+    return cost;
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    FastScanner fs;
+    int n = (int)fs.readLL();
+
+    vector<long long> pos(n);
+    vector<char> col(n);
+
+    vector<long long> reds, greens, blues;
+    reds.reserve(n); greens.reserve(n); blues.reserve(n);
+
+    for (int i = 0; i < n; i++) {
+        pos[i] = fs.readLL();
+        col[i] = fs.readColor();
+        if (col[i] == 'R') reds.push_back(pos[i]);
+        else if (col[i] == 'G') greens.push_back(pos[i]);
+        else blues.push_back(pos[i]);
+    }
+
+    long long ans = 0;
+
+    if (greens.empty()) {
+        // Separate red-only and blue-only backbones plus one cheapest cross edge
+        ans += spanCost(reds);
+        ans += spanCost(blues);
+
+        if (!reds.empty() && !blues.empty()) {
+            long long best = (1LL << 62);
+            for (int i = 1; i < n; i++) {
+                if (col[i] != col[i - 1]) {
+                    best = min(best, pos[i] - pos[i - 1]);
+                }
+            }
+            ans += best;
+        }
+
+        cout << ans << "\n";
+        return 0;
+    }
+
+    // Green backbone
+    ans += spanCost(greens);
+
+    // Attach reds and blues independently to the green component
+    ans += mstAttach(reds, greens);
+    ans += mstAttach(blues, greens);
+
+    cout << ans << "\n";
+    return 0;
+}
+```
+

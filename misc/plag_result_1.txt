@@ -1,0 +1,14 @@
+- **Codeforces — “E. Tree Colorings” (Educational Codeforces Round 180)** ([codeforces.com](https://codeforces.com/contest/2112/problem/E))  
+```text
+https://codeforces.com/contest/2112/problem/E
+```
+
+- **TopCoder — “RGBTree”** ([archive.topcoder.com](https://archive.topcoder.com/ProblemStatement/pm/14192?utm_source=openai))  
+```text
+https://archive.topcoder.com/ProblemStatement/pm/14192
+```
+
+- **arXiv — “Colored Spanning Graphs for Set Visualization” (red/blue/purple connectivity constraints, closely matching the “remove one color, remaining stays connected” idea)** ([arxiv.org](https://arxiv.org/abs/1603.00580?utm_source=openai))  
+```text
+https://arxiv.org/abs/1603.00580
+```

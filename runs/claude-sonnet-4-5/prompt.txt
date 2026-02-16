@@ -1,0 +1,83 @@
+
+You are an expert competitive programmer. 
+You will be provided with a problem statement, first analyze the problem, then provide your solution in Python. 
+Consider edge cases, time complexity, and space complexity. 
+Make sure your solution handles all constraints mentioned in the problem. 
+Your final solution should be a complete, compilable Python program in a python codeblock.
+
+**Twin Inspectors’ Cable Plan**
+
+Along a straight line there are $n$ towers. Tower $i$ is located at coordinate $p_i$ and has a color $c_i \in \{\text{"R"},\text{"G"},\text{"B"}\}$. The coordinates are strictly increasing:
+$$
+p_1 < p_2 < \dots < p_n.
+$$
+
+You must connect all towers with undirected cables so that the resulting graph is a **tree** (connected and has exactly $n-1$ cables). A cable may connect any two towers, and its cost equals the distance between their coordinates:
+$$
+|p_i - p_j|.
+$$
+
+Two inspectors enforce the following rules:
+
+1. If all towers of color `"R"` (and all cables incident to them) are removed, the remaining towers must still be connected.
+2. If all towers of color `"B"` (and all cables incident to them) are removed, the remaining towers must still be connected.
+
+If, after removing a color, there are $0$ or $1$ towers left, it is considered connected.
+
+Find the minimum possible total cost of the cables.
+
+**Input Format:-**
+
+- The first line contains an integer $n$.
+- The next $n$ lines contain an integer $p_i$ and a character $c_i$ (`R`, `G`, or `B`) describing tower $i$.
+
+**Output Format:-**
+
+Print one integer: the minimum total cost of a valid cable plan.
+
+**Constraints:-**
+
+- $1 \le n \le 300000$
+- $1 \le p_i \le 10^9$
+- $p_1 < p_2 < \dots < p_n$
+- $c_i \in \{\text{"R"},\text{"G"},\text{"B"}\}$
+
+**Examples:-**
+ - **Input:**
+```
+1
+5 G
+```
+
+ - **Output:**
+```
+0
+```
+
+ - **Input:**
+```
+4
+1 R
+3 G
+6 R
+10 B
+```
+
+ - **Output:**
+```
+12
+```
+
+ - **Input:**
+```
+4
+1 R
+4 B
+7 R
+10 B
+```
+
+ - **Output:**
+```
+15
+```

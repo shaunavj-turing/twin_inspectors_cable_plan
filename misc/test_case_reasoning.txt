@@ -1,0 +1,55 @@
+### 1) Input range boundaries (minimum and maximum values)
+
+- **Smallest `n`**:
+  - `n = 1` with each possible color. This probes the “after deletion, 0 or 1 tower is connected” clause and prevents solutions from forcing edges/structure when none are needed.
+  - `n = 2` with all color pairs (`RR, RG, …, BB`). Tiny instances often expose incorrect special-casing of connectivity-after-deletion and tree constraints.
+- **Extreme coordinates**:
+  - Coordinates near `1` and `1e9`, with **very large gaps** (e.g., `1` and `1e9`) to ensure distances and sums are computed in 64-bit (total cost can be ~`3e14`).
+- **Maximum `n = 300000`**:
+  - Needed to stress time/memory and catch accidental **quadratic** behavior (while `O(n log n)` is typically fine, `O(n^2)` is not).
+
+### 2) Structural edge cases (sorted/reversed/all equal/duplicates)
+
+Coordinates are guaranteed strictly increasing, so “sorted/reversed/duplicates” don’t apply to `p`; structural variety comes from **color patterns**:
+
+- **All towers the same color**:
+  - All `R`, all `B`, all `G`. Tests vacuous deletion cases (removing that color leaves 0 towers) *and* non-vacuous ones (removing a color that doesn’t appear changes nothing, so the remaining must still be connected).
+- **Exactly two colors present**:
+  - `R+G` only, `B+G` only, and especially `R+B` only (no `G` often triggers a distinct reasoning/implementation path).
+- **Single occurrence of a critical color**:
+  - Exactly one `G` (many intended solutions treat `G` as a connector; having only one can break “segment between greens” logic).
+  - Exactly one `R` or one `B` to test correct use of the “≤1 remaining node is connected” rule and avoid unnecessary edges.
+- **Adjacent greens (no interior points between them)**:
+  - Two `G`s next to each other in the list. The interval length is not zero (since coordinates differ), but there are **no interior towers**, which can break segment scanning/reset logic.
+- **Intervals between greens missing one color**:
+  - Between two `G`s: only `R`s, only `B`s, both, or neither (just `G`…`G`). If a solution computes “max gap among R”/“max gap among B”, it must handle “color absent in segment” correctly.
+
+### 3) Stress conditions (large N, skewed distributions, worst-case patterns)
+
+- **No-green stress**:
+  - Many towers with only `R` and `B`, including alternating patterns (`R,B,R,B,…`) and block patterns (`RRR…BBB…`). This stresses the case where connectivity-after-deletion forces same-color connectivity using only same-color edges.
+- **Many greens**:
+  - `G` appearing very frequently (e.g., every 2–3 towers) creates many small segments and tests per-segment initialization and linear-time scanning.
+- **One huge segment between two greens**:
+  - A very long interval bounded by `G` at both ends with a dense mix of `R`/`B` inside. This is commonly where the main “choose strategy A vs B” logic is exercised and where wrong formulas show up.
+- **Skewed distributions + large coordinate gaps**:
+  - Place huge coordinate gaps at carefully chosen points (e.g., between consecutive same-color towers inside a green-bounded segment) to expose incorrect “gap saving” computations and ensure 64-bit totals.
+
+### 4) Common implementation mistakes to target
+
+- **Misapplying the “0 or 1 remaining node is connected” rule**:
+  - Solutions may still try to “connect” a singleton remaining set, inflating cost or enforcing impossible constraints.
+- **Integer overflow**:
+  - Using 32-bit types for distances/sums will overflow on large `n` and large gaps.
+- **Absent-color handling within a segment**:
+  - If no `R` (or no `B`) occurs in a green-bounded segment, any “max gap” / “min extra cost” variables must be initialized safely (not to sentinel values that contaminate minima/maxima).
+- **Off-by-one at segment boundaries**:
+  - Forgetting to include/exclude green endpoints when computing segment contributions, especially when the first/last tower is `G`, or when there is only one `G` total.
+- **No-`G` case mishandled**:
+  - Some implementations implicitly assume at least one green to “anchor” connections.
+- **Violating the tree constraint**:
+  - Adding edges to satisfy both deletion-connectivity requirements but accidentally creating cycles (more than `n-1` edges) or leaving the graph disconnected.
+
+### 5) Invalid input
+
+Not applicable: inputs are guaranteed valid (strictly increasing coordinates; colors limited to `R,G,B`).

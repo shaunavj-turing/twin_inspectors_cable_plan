@@ -1,0 +1,15 @@
+{
+    "original": "https://codeforces.com/problemset/problem/908/F",
+    "title": "Twin Inspectors’ Cable Plan",
+    "tags": [
+        "Graph Algorithms",
+        "Greedy Algorithms",
+        "Sorting Algorithms",
+        "Basic Data Structures",
+        "Algorithm Complexity and Big O Notation"
+    ],
+    "model_breaking": true,
+    "time": 1,
+    "space": 32,
+    "github_link": "https://github.com/MSFT-Codeforces/twin_inspectors_cable_plan"
+}

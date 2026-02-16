@@ -1,0 +1,320 @@
+Roy and Biv have a set of \( n \) points on the infinite number line.
+
+Each point has one of 3 colors: red, green, or blue.
+
+Roy and Biv would like to connect all the points with some edges. Edges can be drawn between any of the two of the given points. The cost of an edge is equal to the distance between the two points it connects.
+
+They want to do this in such a way that they will both see that all the points are connected (either directly or indirectly).
+
+However, there is a catch: Roy cannot see the color red and Biv cannot see the color blue.
+
+Therefore, they have to choose the edges in such a way that if all the red points are removed, the remaining blue and green points are connected (and similarly, if all the blue points are removed, the remaining red and green points are connected).
+
+Help them compute the minimum cost way to choose edges to satisfy the above constraints.
+
+ **Input Format:-**
+
+The first line will contain an integer \( n \) ( \( 1<=n<=300000 \) ), the number of points.
+
+The next \( n \) lines will contain two tokens \( p_{i} \) and \( c_{i} \) ( \( p_{i} \) is an integer, \( 1<=p_{i}<=10^{9} \) , \( c_{i} \) is a uppercase English letter 'R', 'G' or 'B'), denoting the position of the \( i \) -th point and the color of the \( i \) -th point. 'R' means red, 'G' denotes green, and 'B' means blue. The positions will be in strictly increasing order.
+
+ **Output Format:-**
+
+Print a single integer, the minimum cost way to solve the problem.
+
+**Examples:-**
+
+Example 1
+
+ - Input: 1
+
+```
+4
+1 G
+5 R
+10 B
+15 G
+```
+
+ - Output: 1
+
+```
+23
+```
+
+ Example 2
+
+ - Input: 2
+
+```
+4
+1 G
+2 R
+3 B
+10 G
+```
+
+ - Output: 2
+
+```
+12
+```
+
+**Step 1: Problem Understanding**
+
+We are given a set of \( n \) points on an infinite number line, each with a position \( p_i \) (where \( 1 \leq p_i \leq 10^9 \)) and a color \( c_i \in \{ \text{R}, \text{G}, \text{B} \} \) (red, green, or blue). The positions are strictly increasing (\( p_1 < p_2 < \cdots < p_n \)). The task is to connect all points with edges, where the cost of an edge between points at positions \( p_i \) and \( p_j \) (with \( i < j \)) is \( |p_i - p_j| = p_j - p_i \). The graph must satisfy three connectivity constraints:
+- The entire graph of all \( n \) points must be connected, meaning there exists a path between any pair of points.
+- In Roy’s view, where red points are ignored, the subgraph of green and blue points must remain connected.
+- In Biv’s view, where blue points are ignored, the subgraph of green and red points must remain connected.
+The goal is to compute the minimum total cost of the edges that satisfy these constraints.
+
+**Key Observations and Constraints**:
+- **Graph Structure**: The points form a complete graph where any pair can be connected, with edge costs determined by the distance between positions. The strictly increasing order simplifies cost calculations to \( p_j - p_i \) for \( i < j \).
+- **Color-Based Constraints**: Green points are critical, as they appear in both Roy’s view (green+blue) and Biv’s view (green+red), suggesting they act as connectors. The subgraphs must remain connected when red or blue points are removed.
+- **Input Constraints**: With \( n \leq 300,000 \) and positions up to \( 10^9 \), the solution must be efficient and handle large integers (using 64-bit integers to avoid overflow).
+- **Objective**: Minimize the sum of edge costs while ensuring connectivity in the full graph and both subgraphs.
+- **Special Cases**:
+  - Single point (\( n = 1 \)): No edges needed, cost is 0.
+  - No green points: Connect red points and blue points separately, possibly with a linking edge.
+  - All green points: Both views are identical, requiring a single connected structure.
+  - Unbalanced color distributions: Few green, red, or blue points may affect connectivity strategies.
+
+**Step 2: Approach to Solution**
+
+To solve this problem efficiently:
+- We leverage the number line’s sorted order to process points sequentially in a single pass, avoiding the need for a complete graph or complex segment management.
+- Green points are used as connectors, as they appear in both subgraphs. We process points from left to right, tracking the last green point and maximum distances between red and blue points within segments defined by green points.
+- For each segment (between consecutive green points), we compute the cost of connecting red and blue points either to the green endpoints or as chains, choosing the minimum cost.
+- Special cases, like no green points, are handled by connecting red and blue points separately.
+- This greedy approach ensures connectivity while minimizing costs in \( O(n) \) time.
+
+**Step 3: Code Implementation**
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+/**
+ * @brief Reads an integer from standard input, handling potential negative signs.
+ * @return The integer read from input.
+ */
+int readInteger() {
+    int value = 0;
+    int sign = 1;
+    char inputChar = std::cin.get();
+    // Skip non-digit characters, handle negative sign
+    while (inputChar < '0' || inputChar > '9') {
+        if (inputChar == '-') {
+            sign = -1;
+        }
+        inputChar = std::cin.get();
+    }
+    // Build integer from digits
+    while (inputChar >= '0' && inputChar <= '9') {
+        value = value * 10 + (inputChar - '0');
+        inputChar = std::cin.get();
+    }
+    return value * sign;
+}
+
+/**
+ * @brief Computes the minimum cost to connect points with color constraints.
+ * @param positions Vector of point positions in strictly increasing order.
+ * @param colors Vector of point colors ('R', 'G', 'B').
+ * @param count Number of points.
+ * @return Minimum cost (as a long long) to satisfy connectivity constraints.
+ */
+long long computeMinimumCost(const std::vector<int>& positions, const std::vector<char>& colors, int count) {
+    // Vector to store positions of green points
+    std::vector<int> greenPositions;
+    // Variables to track first and last red and blue points
+    int firstRed = 0, lastRed = 0, firstBlue = 0, lastBlue = 0;
+    // Total cost of edges
+    long long totalCost = 0;
+
+    // Step 1: Collect green positions and identify first/last red and blue points
+    for (int i = 0; i < count; ++i) {
+        if (colors[i] == 'G') {
+            greenPositions.push_back(positions[i]);
+        }
+        if (colors[i] == 'R') {
+            if (!firstRed) {
+                firstRed = positions[i];
+            }
+            lastRed = positions[i];
+        }
+        if (colors[i] == 'B') {
+            if (!firstBlue) {
+                firstBlue = positions[i];
+            }
+            lastBlue = positions[i];
+        }
+    }
+
+    // Step 2: Handle case with green points
+    if (!greenPositions.empty()) {
+        // Flags to track if first red/blue points are before first green point
+        bool isFirstBlueBeforeGreen = true;
+        bool isFirstRedBeforeGreen = true;
+        // Track maximum distances within current segment for red and blue points
+        int maxBlueDistance = 0, maxRedDistance = 0;
+        // Track positions of last seen green, red, and blue points
+        int lastBluePos = greenPositions[0], lastRedPos = greenPositions[0];
+        int lastGreenPos = greenPositions[0];
+
+        // Step 3: Process each point sequentially
+        for (int i = 0; i < count; ++i) {
+            if (colors[i] == 'B') {
+                // Blue point before first green point
+                if (positions[i] < greenPositions[0] && isFirstBlueBeforeGreen) {
+                    isFirstBlueBeforeGreen = false;
+                    totalCost += greenPositions[0] - positions[i];
+                }
+                // Blue point after first green point
+                else if (positions[i] > greenPositions[0]) {
+                    maxBlueDistance = std::max(positions[i] - lastBluePos, maxBlueDistance);
+                    lastBluePos = positions[i];
+                }
+            }
+            else if (colors[i] == 'R') {
+                // Red point before first green point
+                if (positions[i] < greenPositions[0] && isFirstRedBeforeGreen) {
+                    isFirstRedBeforeGreen = false;
+                    totalCost += greenPositions[0] - positions[i];
+                }
+                // Red point after firstVon green point
+                else if (positions[i] > greenPositions[0]) {
+                    maxRedDistance = std::max(positions[i] - lastRedPos, maxRedDistance);
+                    lastRedPos = positions[i];
+                }
+            }
+            else if (positions[i] == greenPositions[0]) {
+                // First green point, reset segment tracking
+                maxBlueDistance = maxRedDistance = 0;
+                lastBluePos = lastRedPos = lastGreenPos = greenPositions[0];
+            }
+            else {
+                // Subsequent green point, compute segment cost
+                maxBlueDistance = std::max(positions[i] - lastBluePos, maxBlueDistance);
+                maxRedDistance = std::max(positions[i] - lastRedPos, maxRedDistance);
+                if (maxBlueDistance + maxRedDistance > positions[i] - lastGreenPos) {
+                    // Use optimized cost if maximum distances are large
+                    totalCost += -maxBlueDistance - maxRedDistance + 3 * (positions[i] - lastGreenPos);
+                } else {
+                    // Use standard cost for two connections between green points
+                    totalCost += 2 * (positions[i] - lastGreenPos);
+                }
+                // Reset for next segment
+                maxBlueDistance = maxRedDistance = 0;
+                lastBluePos = lastRedPos = lastGreenPos = positions[i];
+            }
+        }
+        // Step 4: Adjust cost for last segment
+        totalCost += lastBluePos + lastRedPos - (greenPositions.back() * 2);
+    }
+    else {
+        // Step 5: Handle case with no green points
+        if (firstBlue) {
+            totalCost += lastBlue - firstBlue;
+        }
+        if (firstRed) {
+            totalCost += lastRed - firstRed;
+        }
+    }
+
+    return totalCost;
+}
+
+/**
+ * @brief Main function to read input and output the minimum cost.
+ * @return 0 on successful execution.
+ */
+int main() {
+    // Read number of points
+    int numPoints = readInteger();
+    // Initialize vectors for positions and colors
+    std::vector<int> positions(numPoints);
+    std::vector<char> colors(numPoints);
+
+    // Read positions and colors
+    for (int i = 0; i < numPoints; ++i) {
+        positions[i] = readInteger();
+        colors[i] = std::cin.get();
+        // Skip non-color characters (e.g., whitespace)
+        while (colors[i] != 'R' && colors[i] != 'G' && colors[i] != 'B') {
+            colors[i] = std::cin.get();
+        }
+    }
+
+    // Compute and output the minimum cost
+    std::cout << computeMinimumCost(positions, colors, numPoints) << std::endl;
+    return 0;
+}
+```
+
+**Step 4: Code Explanation**
+
+- **`readInteger` Function**:
+  - **Purpose**: Reads an integer from standard input, handling potential negative signs and skipping non-digit characters.
+  - **Key Operations**:
+    - Initializes a variable to accumulate the integer value and a sign indicator.
+    - Reads characters until a digit or negative sign is encountered, setting the sign if ‘-’ is found.
+    - Builds the integer by processing each digit, multiplying the current value by 10 and adding the new digit’s value.
+    - Returns the integer with the correct sign.
+
+- **`computeMinimumCost` Function**:
+  - **Purpose**: Computes the minimum cost to connect all points while satisfying the connectivity constraints for the full graph, Roy’s view, and Biv’s view.
+  - **Key Steps**:
+    - **Initialization**:
+      - Creates a vector to store green point positions.
+      - Tracks the first and last red and blue points to handle special cases and segment adjustments.
+      - Initializes a variable to accumulate the total cost.
+    - **Collect Green and Key Points**:
+      - Iterates through all points to collect green positions and identify the first and last red and blue points.
+    - **Case: Green Points Exist**:
+      - Initializes flags to track whether the first red and blue points are before the first green point.
+      - Tracks maximum distances between consecutive red and blue points within segments, and the positions of the last green, red, and blue points.
+      - Processes each point:
+        - **Blue Point**:
+          - If before the first green point, connects to the first green point, adding the distance to the cost.
+          - If after, updates the maximum blue distance within the current segment.
+        - **Red Point**:
+          - Similar logic, connecting to the first green point if before, or updating the maximum red distance.
+        - **Green Point**:
+          - For the first green point, resets segment tracking.
+          - For subsequent green points, computes the segment cost:
+            - Compares the sum of maximum red and blue distances to the segment span.
+            - If the sum exceeds the span, uses an adjusted cost involving three times the segment span minus the maximum distances.
+            - Otherwise, uses twice the segment span for two connections.
+          - Resets segment tracking for the next segment.
+      - Adjusts the final cost by adding the distances of the last red and blue points relative to the last green point, correcting for overcounting.
+    - **Case: No Green Points**:
+      - Connects red points sequentially (last red minus first red) and blue points similarly, summing their spans.
+    - Returns the total cost as a 64-bit integer.
+
+- **`main` Function**:
+  - **Purpose**: Entry point to read input and output the result.
+  - **Key Operations**:
+    - Reads the number of points.
+    - Initializes vectors for positions and colors.
+    - Reads each point’s position and color, skipping non-color characters (e.g., whitespace).
+    - Calls the cost computation function and outputs the result.
+
+**Step 5: Complexity**
+
+- **Time Complexity**:
+  - Input processing: Reading \( n \) and \( n \) pairs of positions and colors takes \( O(n) \).
+  - Collecting green points and first/last red and blue points: Single pass through \( n \) points, \( O(n) \).
+  - Main processing loop: Iterates through \( n \) points, performing constant-time operations (comparisons, updates, arithmetic) per point, \( O(n) \).
+  - Final cost adjustment: Constant-time arithmetic, \( O(1) \).
+  - Total: \( O(n) \), linear in the number of points.
+- **Space Complexity**:
+  - Input storage: Two vectors for positions and colors, each of size \( n \), use \( O(n) \).
+  - Green points vector: Up to \( n \) green points, \( O(n) \).
+  - Tracking variables (e.g., last positions, maximum distances, flags): \( O(1) \).
+  - Total: \( O(n) \), linear space.
+
+**Step 6: Conclusion**
+
+This solution efficiently computes the minimum cost to connect points on a number line while satisfying color-based connectivity constraints. By processing points in a single pass and greedily selecting edges based on green points as connectors, it achieves \( O(n) \) time and space complexity, making it highly scalable for large inputs. The approach cleverly handles segments defined by green points, optimizing costs by comparing maximum distances within segments to the segment span, and adjusts for overcounting to ensure correctness. The linear complexity and straightforward logic make it a robust solution for the problem’s constraints.
